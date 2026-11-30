@@ -24,6 +24,7 @@
 		"check:og-cards": "node scripts/check-og-cards.mjs",
 		"check:search": "node --experimental-strip-types --no-warnings scripts/check-search.mjs",
 		"check:map-tables": "node --experimental-strip-types --no-warnings scripts/check-map-tables.mjs",
+		"check:stats-filter": "python3 scripts/server/filter-pageviews.py --self-test",
 		"check:a11y": "playwright test --config=playwright.a11y.config.js",
 		"lint": "node scripts/check-fonts.mjs && prettier --check . && eslint .",
 		"format": "prettier --write .",

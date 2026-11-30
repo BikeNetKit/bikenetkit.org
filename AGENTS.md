@@ -86,6 +86,7 @@ pnpm check:links              # every outbound paper/repo/docs URL still resolve
 pnpm check:search             # is every city findable by the spellings a reader types?
 pnpm check:coverage           # city x tool: is anything recommended or featured that has no data?
 pnpm check:headers            # security + cache headers on the live site, tiles and data hosts (-- --base <url>: another host)
+pnpm check:stats-filter       # self-test of the stats page-view filter (needs python3)
 pnpm fonts:check              # is Bespoke Sans in static/fonts/? (warns; dev, build and lint run it too)
 pnpm generate:og              # regenerate the per-tool Open Graph cards -> static/og
 pnpm generate:gif             # animated build-up GIF -> static/media (needs ffmpeg)

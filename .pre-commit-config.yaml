@@ -3,7 +3,8 @@
 #
 # Two deliberate differences, both because this is a JS repo rather than a Python one:
 #
-#  - The ruff hooks are dropped. There is no Python here.
+#  - The ruff hooks are dropped. The only Python here is one stdlib script in
+#    www/scripts/server/, which `pnpm check:stats-filter` covers with its own self-test.
 #  - The prettier hook is scoped to www/ and to yaml. The org runs it over all markdown, which
 #    would corrupt the repo-root prose docs: prettier's markdown parser reads unescaped `_` pairs
 #    as emphasis and rewrites identifiers -- `aachen_de` becomes `aachen*de`,
