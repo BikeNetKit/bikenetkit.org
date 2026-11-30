@@ -131,6 +131,13 @@
 		},
 		"repo": "https://github.com/BikeNetKit/SortBikeNet",
 		"tutorial": "https://www.youtube.com/watch?v=MBds-RGNr-0",
+		"paper": {
+			"title": "Ordering links in bicycle network plans",
+			"authors": "C. Sebastiao, M. Szell",
+			"venue": "arXiv:2611.37605",
+			"year": 2026,
+			"url": "https://arxiv.org/abs/2611.37605"
+		},
 		"usage": {
 			"title": "Install it yourself",
 			"language": "bash",
