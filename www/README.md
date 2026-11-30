@@ -186,7 +186,7 @@ pnpm generate:hero-clips -- --transparent                           # no basemap
 pnpm generate:hero-clips -- --tight                                 # closer framing for social
 pnpm generate:hero-clips -- --tight --width 1080 --height 1920      # 9:16 portrait, -1080x1920 in the name
 pnpm generate:hero-clips -- --still --hud [--tight]                 # one PNG per city: built, mid-orbit, with the HUD
-pnpm generate:hero-clips -- --out-dir /Volumes/Work/hero-clips      # ~15 GB of ProRes
+pnpm generate:hero-clips -- --out-dir /path/to/disk/hero-clips      # ~15 GB of ProRes
 ```
 
 Each clip writes these files to `exports/hero-clips/`, named `NN-<tool>-<city>-<combo>`:
