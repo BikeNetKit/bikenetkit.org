@@ -152,7 +152,9 @@ header and a blank rectangle. Work down this list.
 ## Stats
 
 GoAccess over the nginx logs: no client-side JavaScript, no cookies, no consent banner, IPs masked
-at write time. Served at `/<STATS_PATH>/` behind Basic Auth as `<STATS_USER>`. Setup and the
+at write time. A page view is counted when the logs show a browser rendered it (it also fetched
+the app's JavaScript and an image, icon or map tile), which keeps crawlers out without a list of
+their names. Served at `/<STATS_PATH>/` behind Basic Auth as `<STATS_USER>`. Setup and the
 retention rules: [www/DEPLOY_STATS.md](www/DEPLOY_STATS.md).
 
 ## Restoring from nothing

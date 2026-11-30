@@ -36,6 +36,11 @@ writes**. [GoAccess](https://goaccess.io) turns those logs into a static HTML re
 - **Only the site's page views are counted.** The preview, tiles and data vhosts log to their own
   files (`preview.access.log`, `tiles.access.log`, `data.access.log`) and write no
   `pageviews.log` line, so map tile range requests and staging traffic never reach the report.
+- **Only page views a browser rendered are counted.** A page load counts when the same visitor
+  also fetched the app's JavaScript and an image, icon or map tile ([§ 2](#2-generator-script)).
+  A reader who blocks images and never opens a map, or uses a text-only browser, is not counted.
+- **The report runs up to 90 minutes behind.** A page view is held back for 30 minutes, until the
+  requests that confirm it have had time to arrive, and the report is regenerated hourly.
 
 ## Paths
 
@@ -45,6 +50,8 @@ The report and its database live in sibling directories of the website directory
 - Report HTML: `~/bikenetkit/stats/index.html`
 - Persistent aggregate DB: `~/bikenetkit/stats-db/`
 - Generator script: `~/bikenetkit/gen-stats.sh`
+- Page-view filter: `~/bikenetkit/filter-pageviews.py`, a copy of
+  [scripts/server/filter-pageviews.py](scripts/server/filter-pageviews.py)
 
 ## 1. Install GoAccess
 
@@ -69,12 +76,57 @@ The page-view log has the same format and the same truncated addresses as `acces
 `/etc/logrotate.d/nginx` globs `*.log`, so it inherits the 14-day retention. The cost is browsers
 too old to send `Sec-Fetch-*` (Safari before 16.4, 2023), which are not counted.
 
+**And of those, only the page views a browser rendered.** The navigation header stops scripts, but
+not a crawler that sends it. Two kinds have shown up, each from thousands of addresses with one
+page per address, so neither an address nor a user agent identifies them: one fetches the HTML and
+nothing else, under the user agents of current browsers; the other drives a headless browser that
+runs the page's JavaScript but loads no images. What a reader's browser does and theirs do not is
+in the other logs:
+
+| Visitor                  | `/_app/env.js` | image or icon | map tiles |
+| ------------------------ | -------------- | ------------- | --------- |
+| Reader                   | 100%           | about 80%     | 52–59%    |
+| Headless-browser crawler | 78%            | 2%            | 2%        |
+| HTML-only crawler        | 0%             | 2%            | 0%        |
+
+(Share of visitors with at least one such request, 16–30 Nov 2026.)
+
+[scripts/server/filter-pageviews.py](scripts/server/filter-pageviews.py) applies that. It reads
+`pageviews.log`, and passes a line on to GoAccess only when the same visitor (truncated address
+plus user agent) also made, within 30 minutes before or after:
+
+- a request for `/_app/env.js`, which SvelteKit loads on every page and nginx serves `no-cache`, so
+  a browser asks for it on every hard load; **and**
+- a request for an image or icon on the site or data host, or any request to the tiles host.
+
+Two smaller rules sit on top. A user agent that names itself (`bot`, `crawl`, `spider`,
+`headless`, `curl`, …) is dropped even with that evidence, because some declared crawlers do render
+pages. And one visitor counts for at most 40 page views a day, which caps what a single machine
+reloading pages can add. The filter writes nothing to disk and keeps no state: every run reads the
+live logs and yesterday's (`.1`), and GoAccess skips the lines it has already counted. If the
+build ever stops shipping `/_app/env.js`, the filter notices that the file is requested by nobody,
+drops that condition and says so in its output, so the report gets noisier, not empty.
+
+It prints one summary line per run, which ends up in the journal:
+
+```bash
+journalctl -u bikenetkit-stats -n 5 --no-pager
+```
+
+Install it from a checkout, and again whenever the script changes:
+
+```bash
+scp www/scripts/server/filter-pageviews.py <SSH_USER>@<SERVER_IP>:bikenetkit/
+```
+
+`pnpm check:stats-filter` runs the script's self-test locally; it needs only `python3`.
+
 ```bash
 mkdir -p ~/bikenetkit/stats ~/bikenetkit/stats-db
 tee ~/bikenetkit/gen-stats.sh > /dev/null <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
-goaccess /var/log/nginx/pageviews.log \
+python3 /home/<SSH_USER>/bikenetkit/filter-pageviews.py | goaccess - \
   --log-format=COMBINED \
   --anonymize-ip \
   --persist --restore --db-path /home/<SSH_USER>/bikenetkit/stats-db \
@@ -93,23 +145,20 @@ chmod +x ~/bikenetkit/gen-stats.sh
   time, so this is redundant by design: it keeps the DB anonymous even if someone points GoAccess
   at an older, unmasked log file.
 - `--persist` / `--restore` / `--db-path` make a cumulative store that outlives logrotate.
-- `--ignore-crawlers` filters bots for cleaner human numbers. On its own it only catches bots that
-  say so (Googlebot and the like). The next three flags are a second line of defence against
-  headless browsers, which do send the navigation header.
+- `--ignore-crawlers`, `--browsers-file` and `--unknowns-as-crawlers` are the layer behind the
+  filter. They work on the user agent alone, so they only catch what names itself or poses as one
+  fixed, recognisable string. That is no defence against a crawler that rotates current browser
+  user agents, which is why the filter above decides on behaviour first.
 - `--browsers-file` lists extra user-agent substrings classed as crawlers: the scanners seen in the
   log (zgrab, Censys, Palo Alto, Infrawatch, `python-requests`, `curl`, …), Mastodon/Fediverse
   link-preview fetchers, and the few fixed "browser" strings scanners pose as (Chrome 108 on
   macOS 13.1, Safari on iOS 13.2.3, MSIE). One `<substring><TAB>Crawlers` per line; see the list
   below.
-  - A crawler that drives a real browser sends the navigation header too, and one that names
-    itself in a Chrome user agent (`Reflectionbot`, `meta-externalagent`) is counted as Chrome
-    unless it is listed here. The OS panel gives it away: its "Crawlers" row is hits from a
-    recognised browser with no recognisable operating system.
-  - The pinned `Chrome/14x.0.0.0` entries are a distributed crawler that fetches each page once
-    from thousands of addresses, with no referrer, under a few fixed Chrome versions well behind
-    the current one. A reader still on exactly that version is dropped with it, which is the
-    accepted cost. Its signature in the raw log is deep pages requested once per address with a
-    `-` referrer; when it moves to other versions, the list needs them.
+  - A crawler that names itself in a Chrome user agent (`Reflectionbot`, `meta-externalagent`) is
+    counted as Chrome by GoAccess unless it is listed here. The OS panel gives it away: its
+    "Crawlers" row is hits from a recognised browser with no recognisable operating system.
+  - Do not pin browser versions here (`Chrome/150.0.0.0`). The list did for a while, against a
+    crawler stuck on a few Chrome versions, and dropped every reader on those versions with it.
 - `--unknowns-as-crawlers` counts anything GoAccess cannot identify as a browser, including
   requests with no user agent, as a crawler.
 - `--ignore-status=400/404/405` drops the vulnerability probes (`/.env`, `/wp-admin/…`,
@@ -133,15 +182,12 @@ printf "%s\tCrawlers\n" \
   "Mastodon/" "Pleroma" "Akkoma" "Misskey" "curl/" "MSIE " \
   "Firefox/71.0" "Chrome/81.0.4044.129" "Edg/90.0.818.46" \
   "Reflectionbot" "meta-externalagent" '\x22Mozilla' \
-  "Chrome/142.0.0.0 Safari/537.36" "Chrome/148.0.0.0 Safari/537.36" \
-  "Chrome/149.0.0.0 Safari/537.36" "Chrome/150.0.0.0 Safari/537.36" \
-  "X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0" \
   > ~/bikenetkit/goaccess-bots.list
 ```
 
 `\x22Mozilla` is how nginx logs a user agent that was sent wrapped in double quotes, which no
-browser does. Editing the list changes only what is counted from then on; for the days already in
-the DB, see [Re-filtering recent days](#re-filtering-recent-days).
+browser does. Editing the list or the filter changes only what is counted from then on; for the
+days already in the DB, see [Re-filtering recent days](#re-filtering-recent-days).
 
 ## 3. Schedule it (systemd timer)
 
@@ -176,10 +222,12 @@ sudo systemctl enable --now bikenetkit-stats.timer
 Cadence is a preference; hourly is plenty for a low-traffic showcase. A cron entry works equally
 well (`0 * * * * /home/<SSH_USER>/bikenetkit/gen-stats.sh`).
 
-**Also run it just before rotation.** The timer reads only the live log, and logrotate runs at a
-random minute after midnight, so without a hook everything written between the last hourly run and
-rotation is never counted. Debian's `/etc/logrotate.d/nginx` already runs
-`/etc/logrotate.d/httpd-prerotate/*` before rotating, so a hook there closes the gap:
+**Rotation loses nothing.** logrotate runs at a random minute after midnight, and the lines
+written since the last hourly run move to `pageviews.log.1` with it. The filter reads that file
+on every run, so they are counted an hour later. The hook below predates the filter, from when
+GoAccess read only the live log; it is still installed, does no harm, and a new server does not
+need it. Debian's `/etc/logrotate.d/nginx` runs `/etc/logrotate.d/httpd-prerotate/*` before
+rotating:
 
 ```bash
 sudo mkdir -p /etc/logrotate.d/httpd-prerotate
@@ -233,14 +281,14 @@ totals should **grow from the prior total**, not reset, which proves the persist
 ## Rebuilding the DB
 
 Only the last 14 days of logs survive on disk, so a rebuild loses everything older. Don't empty
-the DB without a reason. When there is one, the five steps are:
+the DB without a reason. When there is one, the four steps are:
 
 ```bash
 sudo systemctl stop bikenetkit-stats.timer                  # 1. no hourly run in the middle
 rm -rf ~/bikenetkit/stats-db && mkdir ~/bikenetkit/stats-db # 2. empty the DB
 
-# 3. fold in the rotated logs
-zcat -f /var/log/nginx/pageviews.log.* | goaccess - \
+# 3. fold in every log on disk, rotated and live, through the filter
+python3 ~/bikenetkit/filter-pageviews.py --rotated | goaccess - \
   --log-format=COMBINED --anonymize-ip \
   --persist --restore --db-path /home/<SSH_USER>/bikenetkit/stats-db \
   --ignore-crawlers --ignore-panel=HOSTS \
@@ -248,14 +296,13 @@ zcat -f /var/log/nginx/pageviews.log.* | goaccess - \
   --ignore-status=400 --ignore-status=404 --ignore-status=405 --exclude-ip=127.0.0.1 \
   -o /home/<SSH_USER>/bikenetkit/stats/index.html
 
-~/bikenetkit/gen-stats.sh                                   # 4. add the live log
-sudo systemctl start bikenetkit-stats.timer                 # 5. resume the schedule
+sudo systemctl start bikenetkit-stats.timer                 # 4. resume the schedule
 ```
 
 ## Re-filtering recent days
 
 A crawler the filter missed stays in the totals, because the DB holds aggregates, not log lines.
-The days whose lines are still on disk can be parsed again through a stricter
+The days whose lines are still on disk can be parsed again through a stricter filter or
 `goaccess-bots.list`. Older days cannot, and keep the figures they have.
 
 This works without emptying the DB because GoAccess stores every table per date. On `--restore`
@@ -270,7 +317,7 @@ cd ~/bikenetkit
 sudo systemctl stop bikenetkit-stats.timer && ./gen-stats.sh
 cp -p stats/index.html "stats/unfiltered-$(date -u +%F).html"  # the report as it was
 cp -a stats-db stats-db.splice                                  # everything below works on a copy
-# ...now extend goaccess-bots.list...
+# ...now install the changed filter-pageviews.py, or extend goaccess-bots.list...
 
 FLAGS=(--log-format=COMBINED --anonymize-ip --ignore-crawlers --ignore-panel=HOSTS
   --browsers-file="$HOME/bikenetkit/goaccess-bots.list" --unknowns-as-crawlers
@@ -298,18 +345,19 @@ PY
 goaccess /dev/null "${FLAGS[@]}" --restore --persist --keep-last="$N" -o /tmp/pruned.json
 rm stats-db.splice/IGLP_LAST_PARSE.db   # else replayed lines are skipped as already parsed
 
-# 2. Replay the rotated logs from CUT on, oldest first. No --keep-last here: it would evict the
-#    oldest date for every new one.
-zcat -f $(ls -tr /var/log/nginx/pageviews.log.*) |
-  awk -v cut="$CUT" 'BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " ")
-      for (i in m) mon[m[i]] = sprintf("%02d", i) }
-    (substr($4, 9, 4) mon[substr($4, 5, 3)] substr($4, 2, 2)) + 0 >= cut' |
+# 2. Replay every log on disk from CUT on, rotated and live, through the filter. No --keep-last
+#    here: it would evict the oldest date for every new one.
+python3 filter-pageviews.py --rotated --since "$CUT" |
   goaccess - "${FLAGS[@]}" --restore --persist -o /tmp/spliced.json
 
-# 3. Swap, add the live log, resume.
+# 3. Swap, regenerate the report, resume.
 mv stats-db "stats-db.bak-$(date -u +%F)" && mv stats-db.splice stats-db
 ./gen-stats.sh && sudo systemctl start bikenetkit-stats.timer
 ```
+
+`filter-pageviews.py --rotated --since "$CUT" --by-day --dry-run` prints what the replay will
+count per day without touching anything, which is the quickest way to see whether a changed rule
+does what was intended.
 
 Check before step 3, in the `visitors` panel of the three JSON files: `pruned.json` has exactly
 the dates before `CUT`, with the hits and visitors `base.json` has for them; `spliced.json` has
