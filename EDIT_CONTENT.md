@@ -15,7 +15,7 @@ pnpm lint     # prettier + eslint
 pnpm check    # svelte-check
 ```
 
-Open a pull request against `dev`, as [CONTRIBUTING.md](CONTRIBUTING.md) describes. The
+Open a pull request against `main`, as [CONTRIBUTING.md](CONTRIBUTING.md) describes. The
 maintainers publish it ([OPERATIONS.md § Deploying](OPERATIONS.md#deploying)); a text edit needs
 nothing extra there.
 
