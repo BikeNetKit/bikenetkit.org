@@ -50,26 +50,57 @@ if (placeholder && preview) {
 // Before anything slow: the upload at the end needs an rsync that honours --chmod.
 requireGnuRsync('deploy');
 
-// `main` is meant to record what is live. Nothing here enforces that — this rsyncs whatever is
-// checked out — so deploying from another branch is allowed but leaves `main` describing a site
-// that is not the one being served. Warn rather than block: hotfixes and placeholder deploys are
-// legitimate reasons to publish from elsewhere, and a hard stop would just get worked around.
-// A preview deploy is exempt: it publishes nothing, and deploying it from `dev` is the normal case.
-if (!placeholder && !preview && !dryRun) {
+// `main` is meant to record what is live, and it changes only through merged pull requests.
+// Nothing here enforces that — this rsyncs whatever is checked out — so deploying anything other
+// than the pushed `main` is allowed but leaves `main` describing a site that is not the one being
+// served. Warn rather than block: hotfixes, rollbacks and placeholder deploys are legitimate
+// reasons to publish from elsewhere, and a hard stop would just get worked around. The warning
+// prints on a dry run too, so it can be seen without publishing.
+// A preview deploy is exempt: it publishes nothing, and staging a pull request's branch there is
+// the normal case.
+if (!placeholder && !preview) {
+	const git = (args, options = {}) =>
+		execFileSync('git', args, {
+			encoding: 'utf8',
+			cwd: WWW_ROOT,
+			stdio: 'pipe',
+			...options
+		}).trim();
 	let branch = '';
 	try {
-		branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
-			encoding: 'utf8',
-			cwd: WWW_ROOT
-		}).trim();
+		branch = git(['rev-parse', '--abbrev-ref', 'HEAD']);
 	} catch {
 		// Not a git checkout, or git is unavailable. Nothing to check against.
 	}
 	if (branch && branch !== 'main') {
 		console.warn(`\n[deploy] Publishing from '${branch}', not 'main'.`);
 		console.warn('[deploy] main is supposed to record what is live, so it will now be wrong.');
-		console.warn('[deploy] Afterwards, bring it back in line:');
-		console.warn(`[deploy]   git checkout main && git merge --ff-only ${branch}\n`);
+		console.warn('[deploy] Merge the pull request first, then deploy from main:');
+		console.warn('[deploy]   git switch main && git pull --ff-only\n');
+	} else if (branch === 'main') {
+		// On main, but is it the main everyone else sees? A pull request merged on GitHub and not
+		// pulled yet, or a local commit that never went through one, both publish something
+		// origin/main does not describe.
+		let head = '';
+		let remote = '';
+		try {
+			try {
+				git(['fetch', '--quiet', 'origin', 'main'], { timeout: 15000 });
+			} catch {
+				// Offline or no such remote: compare against the last origin/main this checkout saw.
+			}
+			head = git(['rev-parse', 'HEAD']);
+			remote = git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main']);
+		} catch {
+			// No origin/main to compare with.
+		}
+		if (head && remote && head !== remote) {
+			console.warn('\n[deploy] Local main is not the main on origin.');
+			console.warn(`[deploy]   local  ${head.slice(0, 8)}`);
+			console.warn(`[deploy]   origin ${remote.slice(0, 8)}`);
+			console.warn('[deploy] Publishing this leaves origin/main describing a different site.');
+			console.warn('[deploy] Bring it in line first: git pull --ff-only\n');
+		}
 	}
 }
 
