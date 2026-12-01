@@ -70,7 +70,8 @@ explains what that rules out and how it is checked.
 
 ## For maintainers: updating the data
 
-This needs SSH access to the server. Everything runs from `www/` on the `dev` branch.
+This needs SSH access to the server. Everything runs from `www/`, on a branch made for the update
+(`git switch -c chore/data-<date> origin/main`), because `main` changes only through pull requests.
 
 **Once per machine.** Add an SSH alias `bikenetkit` for the server to `~/.ssh/config` (`DEPLOY_HOST`
 in `.env` expects it) and log in with a key, not a password. On macOS, install GNU rsync with
@@ -95,11 +96,11 @@ pnpm deploy:data -- --dry-run  # D. upload: look over any "deleting" lines first
 pnpm deploy:data
 pnpm compress:data
 git add src/lib/data && git commit -m "chore: update data from <date> export"   # E.
-git push origin dev
+git push -u origin HEAD        #    then open a pull request against main
 pnpm deploy:preview            # F. stage the full site on the preview host and check it there
-git checkout main && git merge --ff-only dev   # then publish: main records what is live
+gh pr merge --rebase           #    merge the pull request: main records what is live
+git switch main && git pull --ff-only
 pnpm deploy:site -- --skip-build               # ships the build you just checked
-git push origin main dev
 ```
 
 Keep D before F, or the site lists files the data host does not have yet. If `pull-data` refuses

@@ -52,7 +52,7 @@ pnpm check    # svelte-check, and it does type-check .svelte files
 ```
 
 Both must be clean. CI ([.github/workflows/lint.yml](.github/workflows/lint.yml)) runs both on
-every pull request and every push to `dev`, and `pnpm lint` fails it on any unformatted file, so
+every pull request and every push to `main`, and `pnpm lint` fails it on any unformatted file, so
 run `pnpm format` first if Prettier complains. If you open the repository root in VS Code and
 install the recommended Prettier extension, files under `www/` are formatted on save with the
 project's config. The repo-root docs are left alone on purpose, because Prettier's markdown parser
@@ -88,9 +88,10 @@ the two traps listed under `pnpm test` in [AGENTS.md](AGENTS.md#common-commands-
   `fix(cities): …`, `chore(data): …`. This differs from the org's capitalised-imperative
   convention; the scopes carry useful signal in a repo with this many documentation commits.
 - **Branches** use the org form: `feature/short-description`, lowercase, hyphenated. **Open pull
-  requests against `dev`**, not `main`; GitHub then requests a review from the maintainers
-  ([.github/CODEOWNERS](.github/CODEOWNERS)). `dev` is the integration branch. `main` records what
-  is live on `bikenetkit.org`, and only the maintainers move it, when the site is published
+  requests against `main`**, the only long-lived branch; GitHub then requests a review from the
+  maintainers ([.github/CODEOWNERS](.github/CODEOWNERS)). Nothing is committed on `main` directly,
+  and history there is linear, so a pull request is merged by rebase or squash. `main` is what is
+  live on `bikenetkit.org`, or about to be: the maintainers publish it after a merge
   ([OPERATIONS.md § Deploying](OPERATIONS.md#deploying)).
 - **Semantic colour tokens only** in templates: `bg-brand`, `text-ink`, `border-brand-subtle`.
   Raw hex belongs in `src/lib/colors.js`, plus the basemap palette in

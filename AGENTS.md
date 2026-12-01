@@ -14,14 +14,14 @@ See [README.md](README.md) for what the project is and [www/README.md](www/READM
 
 ## Branches
 
-| Branch     | Means                                                                | How it reaches a server                       |
-| ---------- | -------------------------------------------------------------------- | --------------------------------------------- |
-| **`dev`**  | Work in progress; the integration branch. Target pull requests here. | Staged by maintainers (`pnpm deploy:preview`) |
-| **`main`** | What is live on `bikenetkit.org` right now.                          | Published by maintainers (`pnpm deploy:site`) |
+**`main` is the only long-lived branch.** It is what is live on `bikenetkit.org`, or about to be:
+maintainers publish it with `pnpm deploy:site` once a change has merged.
 
-`main` is a record of what is deployed, not a second development branch — it moves when the site is
-published, and only then. Going live is `dev` → `main` → deploy, in that order; the full release
-flow is in [OPERATIONS.md § Deploying](OPERATIONS.md#deploying).
+Every change reaches `main` through a pull request, the maintainers' own included. Work on a
+short-lived branch (`feature/…`, `fix/…`, `chore/…`, `docs/…`), open the pull request against
+`main`, and never commit on `main` directly. Maintainers stage a branch on the preview host
+(`pnpm deploy:preview`) before merging it. The full release flow is in
+[OPERATIONS.md § Deploying](OPERATIONS.md#deploying).
 
 ## Layout
 

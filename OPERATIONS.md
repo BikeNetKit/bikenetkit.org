@@ -36,23 +36,30 @@ Setup per host: [www/DEPLOY_NGINX.md](www/DEPLOY_NGINX.md) (the site, preview an
 
 ## Deploying
 
-**`main` is what is live.** `dev` integrates work and is what gets staged on the preview host;
-`main` records the state of the production site. Publishing is `dev` → `main` → deploy, staging
-first and then shipping the same build:
+**`main` is what is live, or about to be.** It is the only long-lived branch, and every change
+reaches it through a pull request. Publishing is branch → preview → merge → deploy, staging first
+and then shipping the same build:
 
 ```sh
+git switch -c feature/<slug> origin/main       # work, commit, push, open a pull request against main
 cd www
-pnpm deploy:preview                            # on dev: build, stage on <PREVIEW_HOST>, check it
-git checkout main && git merge --ff-only dev
+pnpm deploy:preview                            # on the branch: build, stage on <PREVIEW_HOST>, check it
+gh pr merge --rebase                           # or the button on GitHub; rebase or squash
+git switch main && git pull --ff-only
 pnpm deploy:site -- --skip-build               # publish the build you just checked
-git push origin main dev
 ```
 
+`--skip-build` ships the build that was staged, so it is only right when the branch was up to date
+with `main` at that point (`git rebase origin/main` before staging). If `main` moved in between,
+run `pnpm deploy:site` without it and let it rebuild. A merge that changes only docs, CI or scripts
+leaves the built site as it was and needs no deploy.
+
 Nothing in the tooling enforces the order, because a deploy uploads whatever is checked out.
-Deploying from any other branch leaves `main` describing a site that is not live, and
-`deploy:site` warns when you do. Branch rulesets on GitHub back this up: neither `main` nor `dev`
-accepts a force-push or deletion, and `main` changes only through a reviewed pull request, with
-repository admins allowed to push the release fast-forward.
+Deploying from a branch, or from a local `main` that differs from the one on GitHub, leaves `main`
+describing a site that is not live, and `deploy:site` warns when you do. A branch ruleset on GitHub
+backs this up: `main` accepts no force-push or deletion and changes only through a reviewed pull
+request with linear history. Repository admins can bypass the review, so a maintainer can merge
+their own pull request once CI has passed.
 
 The deploy targets, all run from `www/`, all reading `www/.env` (copied from `.env.example`). Each
 takes `-- --dry-run`.
@@ -92,9 +99,9 @@ git checkout <good-sha>          # the last main commit known to be good
 cd www && pnpm deploy:site       # warns "Publishing from 'HEAD', not 'main'": expected here
 ```
 
-Then revert the bad commits on `dev` (`git revert <bad-sha>…`) and release the revert through the
-flow above, so `main` fast-forwards to it and again describes what is live. That needs no
-force-push.
+Then revert the bad commits on a branch (`git revert <bad-sha>…`) and merge the revert through a
+pull request, so `main` again describes what is live. That needs no force-push, and no second
+deploy either when the revert restores exactly the commit you rolled back to.
 
 ## Keeping it alive
 
