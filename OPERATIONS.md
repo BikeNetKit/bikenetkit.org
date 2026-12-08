@@ -23,7 +23,11 @@ restart, nothing that can crash. If the site is down, it is nginx, TLS, DNS or t
 | `data.bikenetkit.org`  | Per-city GeoJSON, screenshots, OG cards   | `~/bikenetkit/data/`            |
 | `tiles.bikenetkit.org` | Basemap archive, map style, glyphs, media | `~/bikenetkit/tiles/`           |
 
-The visitor stats live in `~/bikenetkit/stats/` and `~/bikenetkit/stats-db/`.
+The visitor stats live in `~/bikenetkit/stats/` and `~/bikenetkit/stats-db/`. The raw tool exports
+live in `~/bikenetkit/dataexports/`, which no host serves: `latest/` holds the current export (one
+folder per tool, plus `meta/`) and `context/` the rail stations, schools and contact links.
+`pnpm pull-data` reads both. How a new export gets there:
+[README.md § For maintainers: updating the data](README.md#for-maintainers-updating-the-data).
 
 **Every directory is a sibling of the others, on purpose.** `deploy:site`, `deploy:preview`,
 `deploy:placeholder` and `deploy:data` sync their target with `rsync --delete`, so anything placed
@@ -177,9 +181,11 @@ retention rules: [www/DEPLOY_STATS.md](www/DEPLOY_STATS.md).
 3. **Data.** Regenerate it from the tool exports with `pnpm pull-data`, per
    [README.md](README.md#for-maintainers-updating-the-data) § For maintainers: updating the data,
    then `pnpm deploy:data` and `pnpm compress:data`. `pull-data` reads the raw exports from
-   `DEPLOY_DATA_PATH` on the server; if the server is lost, they have to be uploaded there again
-   from the tool teams' exports first. An archived copy of the data on Zenodo is planned but does
-   not exist yet.
+   `DEPLOY_DATA_PATH` on the server; if the server is lost, upload them there again first (step 0
+   of that section). The export the site was built from is archived on Zenodo as
+   [10.5281/zenodo.24969207](https://doi.org/10.5281/zenodo.24969207): unpack its zips into
+   `dataexports/latest/`. The deposit does not include `dataexports/context/` (rail stations,
+   schools, contact links), which has to come from the maintainers' own copy.
 4. **Screenshots and OG cards.** If the data host still has them, `pnpm pull-screenshots` fetches
    them. Otherwise regenerate them with `pnpm generate:screenshots` (it takes hours) and
    `pnpm generate:og-cards`, then upload with `pnpm deploy:data`.
