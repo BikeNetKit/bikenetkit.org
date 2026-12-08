@@ -184,8 +184,7 @@ retention rules: [www/DEPLOY_STATS.md](www/DEPLOY_STATS.md).
    `DEPLOY_DATA_PATH` on the server; if the server is lost, upload them there again first (step 0
    of that section). The export the site was built from is archived on Zenodo as
    [10.5281/zenodo.24969207](https://doi.org/10.5281/zenodo.24969207): unpack its zips into
-   `dataexports/latest/`. The deposit does not include `dataexports/context/` (rail stations,
-   schools, contact links), which has to come from the maintainers' own copy.
+   `dataexports/latest/`.
 4. **Screenshots and OG cards.** If the data host still has them, `pnpm pull-screenshots` fetches
    them. Otherwise regenerate them with `pnpm generate:screenshots` (it takes hours) and
    `pnpm generate:og-cards`, then upload with `pnpm deploy:data`.
