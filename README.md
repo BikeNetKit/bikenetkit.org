@@ -70,7 +70,26 @@ explains what that rules out and how it is checked.
 
 ## For maintainers: updating the data
 
-This needs SSH access to the server. Everything runs from `www/`, on a branch made for the update
+**Where the data comes from.** A new export goes onto the server first, and the website reads it
+from there. The local `www/data/` is what the update produces, not where a new export goes:
+
+```text
+tool export (or Zenodo)  →  server: ~/bikenetkit/dataexports/latest/   you upload it here (step 0)
+                         →  pnpm pull-data: download and transform      → www/data/ + src/lib/data/
+                         →  pnpm deploy:data                            → data.bikenetkit.org
+```
+
+`latest/` holds one folder per tool (`growbikenet/`, `fixbikenet/`, `linkbikenet/`,
+`superblockify/`, `sortbikenet/`) and a `meta/` folder with `cities.csv`, `rec_table.csv`,
+`network_metrics.csv` and `versions.csv`. You will not find `meta/` in `www/data/`: the importer
+reads those tables and writes the city list, the recommendations and the tool versions into
+`src/lib/data/`, where they are committed. Rail stations, schools and contact links sit next to
+`latest/` in `dataexports/context/` (see the end of this section). The export the site was built
+from is archived on Zenodo as
+[10.5281/zenodo.24969207](https://doi.org/10.5281/zenodo.24969207), one zip per folder of `latest/`.
+
+The update needs SSH access to the server. Step 0 runs wherever the new export sits on your disk;
+everything after it runs from `www/`, on a branch made for the update
 (`git switch -c chore/data-<date> origin/main`), because `main` changes only through pull requests.
 
 **Once per machine.** Add an SSH alias `bikenetkit` for the server to `~/.ssh/config` (`DEPLOY_HOST`
@@ -82,7 +101,21 @@ screenshots (several hundred MB), so the steps below add to them instead of star
 pnpm pull-screenshots
 ```
 
-**Every update** follows the same steps:
+**Step 0: put the new export on the server.** Replace the folder of every tool that changed, and
+`meta/`, from the directory that holds them. The trailing slashes matter, and so does `--delete`:
+without it, a file left over from the previous export stays on the server and is imported along
+with the new ones. Add `-n` first to see what would change without changing anything. Leave the
+folder of a tool you are not updating alone.
+
+```sh
+rsync -av --delete growbikenet/ bikenetkit:~/bikenetkit/dataexports/latest/growbikenet/
+rsync -av --delete meta/        bikenetkit:~/bikenetkit/dataexports/latest/meta/
+```
+
+To restore from Zenodo instead, download the zips and unpack them first: each one contains its
+folder (`growbikenet.zip` unpacks to `growbikenet/`, `meta.zip` to `meta/`).
+
+**Every update** then follows the same steps:
 
 ```sh
 pnpm pull-data -- --dry-run    # A. what changed in the export (the filenames name the cities)

@@ -122,6 +122,8 @@ Deliberately loud, because each of these would otherwise ship a quietly wrong or
 
 The refresh itself needs SSH access to the server, and is described in
 [README.md § For maintainers: updating the data](../README.md#for-maintainers-updating-the-data).
+An export in the shape above goes into `~/bikenetkit/dataexports/latest/<tool>/` on the server,
+with its city tables in `latest/meta/`; step 0 of that section shows the upload.
 A run limited with `--tool` leaves the city catalogue alone and updates only that tool's entries,
 while the dataset manifest and the city boundaries are always rebuilt from the whole of
 `www/data/`.
