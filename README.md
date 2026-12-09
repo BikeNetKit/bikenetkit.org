@@ -86,7 +86,7 @@ reads those tables and writes the city list, the recommendations and the tool ve
 `src/lib/data/`, where they are committed. Rail stations, schools and contact links sit next to
 `latest/` in `dataexports/context/` (see the end of this section). The export the site was built
 from is archived on Zenodo as
-[10.5281/zenodo.24969207](https://doi.org/10.5281/zenodo.24969207), one zip per folder of `latest/`.
+[10.5281/zenodo.24969206](https://doi.org/10.5281/zenodo.24969206), one zip per folder of `latest/`.
 
 The update needs SSH access to the server. Step 0 runs wherever the new export sits on your disk;
 everything after it runs from `www/`, on a branch made for the update
