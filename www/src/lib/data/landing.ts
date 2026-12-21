@@ -130,6 +130,17 @@ export const stats: Stat[] = [
 // Newest first.
 export const news: NewsItem[] = [
 	{
+		date: '2026-12-21',
+		text: [
+			'We published our software paper on GrowBikeNet at the ',
+			{
+				text: 'Journal of Open Source Software',
+				href: 'https://joss.theoj.org/papers/10.21105/joss.11446'
+			},
+			'.'
+		]
+	},
+	{
 		date: '2026-11-30',
 		text: [
 			'We completed our research paper on which SortBikeNet is based, available via preprint server: ',
